@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LGS Online Optik Deneme &amp; Yanlış Defteri</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .canvas-layer {
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .optical-bubble {
+      transition: transform 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .optical-bubble:active { transform: scale(0.92); }
+    .mistake-canvas {
+      touch-action: none;
+      cursor: crosshair;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+  <!-- Üst Menü -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white font-extrabold flex items-center justify-center shadow">
+          LGS
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+            LGS Optik Deneme &amp; Yanlış Defteri
+          </h1>
+          <p class="text-xs text-slate-500">
+            3 Kişilik Online Oda • Optik Form • Dijital Kalem • Sesli Okuma
+          </p>
+        </div>
+      </div>
+
+      <nav class="flex items-center bg-slate-100 p-1 rounded-xl gap-1 overflow-x-auto max-w-full">
+        <button id="tab-exam" onclick="switchTab('exam')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-white text-indigo-700 shadow-sm transition whitespace-nowrap">
+          Denemeler
+        </button>
+        <button id="tab-summaries" onclick="switchTab('summaries')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
+          Konu Özetleri
+        </button>
+        <button id="tab-past" onclick="switchTab('past')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
+          Çıkmış Sorular
+        </button>
+        <button id="tab-mistakes" onclick="switchTab('mistakes')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5 whitespace-nowrap">
+          Yanlış Defteri
+          <span id="mistake-badge" class="px-1.5 py-0.5 text-[11px] rounded-full bg-rose-100 text-rose-700 font-bold">0</span>
+        </button>
+        <button id="tab-leaderboard" onclick="switchTab('leaderboard')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition whitespace-nowrap">
+          Liderlik Tablosu
+        </button>
+        <button id="tab-room" onclick="switchTab('room')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5 whitespace-nowrap">
+          3 Kişilik Oda
+          <span id="room-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Bildirim Kutusu -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg border border-slate-700"></div>
+
+  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+    <!-- 1. DENEMELER & OPTİK -->
+    <section id="section-exam" class="space-y-5">
+      <div id="test-grid-panel" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Konu Denemeleri (Kutucuk Seç)</h2>
+            <p class="text-xs text-slate-500">Bir kutucuğa bastığında optik deneme ve süre anında başlar.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="grid-subject-filter" onchange="renderTestGrid()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm font-medium bg-white">
+              <option value="ALL">Tüm Dersler</option>
+            </select>
+            <div class="flex items-center bg-slate-100 p-1 rounded-xl gap-1">
+              <button id="grid-diff-all" onclick="setGridDifficulty('ALL')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm">Tümü</button>
+              <button id="grid-diff-easy" onclick="setGridDifficulty('easy')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900">Basit</button>
+              <button id="grid-diff-hard" onclick="setGridDifficulty('hard')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900">Zor</button>
+            </div>
+          </div>
+        </div>
+        <div id="test-boxes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"></div>
+      </div>
+
+      <div id="active-exam-panel" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <button type="button" onclick="backToTestGrid()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold">
+              ← Kutucuklara Dön
+            </button>
+            <div>
+              <h2 id="active-test-title" class="text-base sm:text-lg font-bold text-slate-900">Deneme</h2>
+              <div class="flex items-center gap-2 mt-0.5">
+                <span id="difficulty-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Basit Deneme</span>
+                <span id="timer-display" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-900 text-white">10:00</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl">
+            <span class="text-xs font-bold text-slate-600">Kalem:</span>
+            <button type="button" onclick="setPenTool('pen')" id="tool-pen" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white">Kalem</button>
+            <button type="button" onclick="setPenTool('highlighter')" id="tool-highlighter" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200">Fosforlu</button>
+            <button type="button" onclick="setPenTool('eraser')" id="tool-eraser" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200">Silgi</button>
+            <input type="color" id="pen-color" value="#1d4ed8" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" title="Kalem Rengi" />
+            <input type="range" id="pen-size" min="2" max="16" value="3" class="w-16" title="Kalem Kalınlığı" />
+            <button type="button" onclick="undoCanvas()" class="px-2 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-100">Geri</button>
+            <button type="button" onclick="clearCanvas()" class="px-2 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100">Temizle</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <span id="question-counter" class="text-xs font-bold uppercase tracking-wider text-indigo-600">Soru 1 / 5</span>
+              <button type="button" onclick="speakCurrentQuestion()" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold">
+                🔊 Soruyu Oku
+              </button>
+            </div>
+
+            <div class="relative rounded-xl border border-slate-200 bg-slate-50/70 p-4 min-h-[260px]">
+              <p id="question-text" class="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed mb-4"></p>
+              <div id="options-list" class="space-y-2.5 relative z-10"></div>
+              <canvas id="question-canvas" class="canvas-layer absolute inset-0 w-full h-full z-20"></canvas>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2">
+              <button type="button" onclick="prevQuestion()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                ← Önceki
+              </button>
+              <div id="question-dots" class="flex flex-wrap items-center gap-1.5"></div>
+              <button type="button" onclick="nextQuestion()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Sonraki →
+              </button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold text-slate-900">Optik Cevap Formu</h3>
+              <span class="text-xs text-slate-500">Baloncukları işaretle</span>
+            </div>
+
+            <div class="relative rounded-xl border-2 border-slate-800 bg-white p-4">
+              <div id="optical-rows" class="space-y-3 relative z-10"></div>
+              <canvas id="optical-canvas" class="canvas-layer absolute inset-0 w-full h-full z-20"></canvas>
+            </div>
+
+            <button type="button" onclick="submitExam()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow transition">
+              Testi Bitir ve Kontrol Et
+            </button>
+
+            <div id="result-card" class="hidden rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <h4 class="text-sm font-extrabold text-slate-900">Sınav Kontrolü &amp; Sonuç</h4>
+                <button type="button" onclick="speakResultSummary()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700">
+                  🔊 Sonucu Oku
+                </button>
+              </div>
+              <div id="result-stats" class="grid grid-cols-4 gap-2 text-center"></div>
+              <p id="result-advice" class="text-xs text-slate-700 bg-white p-3 rounded-xl border border-slate-200"></p>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="setResultFilter('ALL')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 text-white">Tümü</button>
+                <button type="button" onclick="setResultFilter('WRONG')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-700">Yanlışlar</button>
+                <button type="button" onclick="setResultFilter('EMPTY')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800">Boşlar</button>
+                <button type="button" onclick="setResultFilter('CORRECT')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-700">Doğrular</button>
+              </div>
+              <div id="result-review-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. KONU ÖZETLERİ -->
+    <section id="section-summaries" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">LGS Konu Özetleri</h2>
+          <p class="text-xs text-slate-500">Her konu için kısa özet, formüller ve sesli okuma desteği.</p>
+        </div>
+        <select id="summary-subject-filter" onchange="renderSummaries()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium bg-white">
+          <option value="ALL">Tüm Dersler</option>
+        </select>
+      </div>
+      <div id="summaries-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- 2B. ÇIKMIŞ SORULAR -->
+    <section id="section-past" class="hidden space-y-5">
+      <div id="past-grid-panel" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">LGS Çıkmış Sorular (Konu Kutucukları)</h2>
+            <p class="text-xs text-slate-500">Bir konu kutucuğuna bastığında o konunun çıkmış soruları, optik formu ve dijital kalemi açılır.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="past-subject-filter" onchange="renderPastQuestions()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium bg-white">
+              <option value="ALL">Tüm Dersler</option>
+            </select>
+            <select id="past-topic-filter" onchange="renderPastQuestions()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium bg-white">
+              <option value="ALL">Tüm Konular</option>
+            </select>
+          </div>
+        </div>
+        <div id="past-boxes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"></div>
+      </div>
+
+      <div id="past-active-panel" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <button type="button" onclick="backToPastGrid()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold">
+              ← Konu Kutucuklarına Dön
+            </button>
+            <div>
+              <h2 id="past-active-title" class="text-base sm:text-lg font-bold text-slate-900">Çıkmış Sorular</h2>
+              <p id="past-active-subtitle" class="text-xs text-slate-500">Optik Form + Dijital Kalem</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl">
+            <span class="text-xs font-bold text-slate-600">Kalem:</span>
+            <button type="button" onclick="setPastPenTool('pen')" id="past-tool-pen" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white">Kalem</button>
+            <button type="button" onclick="setPastPenTool('highlighter')" id="past-tool-highlighter" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200">Fosforlu</button>
+            <button type="button" onclick="setPastPenTool('eraser')" id="past-tool-eraser" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200">Silgi</button>
+            <input type="color" id="past-pen-color" value="#1d4ed8" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" title="Kalem Rengi" />
+            <input type="range" id="past-pen-size" min="2" max="16" value="3" class="w-16" title="Kalem Kalınlığı" />
+            <button type="button" onclick="undoPastCanvas()" class="px-2 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-100">Geri</button>
+            <button type="button" onclick="clearPastCanvas()" class="px-2 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100">Temizle</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <span id="past-question-counter" class="text-xs font-bold uppercase tracking-wider text-indigo-600">Soru 1 / 2</span>
+              <button type="button" onclick="speakCurrentPastQuestion()" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold">
+                🔊 Soruyu Oku
+              </button>
+            </div>
+
+            <div class="relative rounded-xl border border-slate-200 bg-slate-50/70 p-4 min-h-[260px]">
+              <div id="past-question-year" class="text-[11px] font-bold text-slate-500 mb-1"></div>
+              <p id="past-question-text" class="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed mb-4"></p>
+              <div id="past-options-list" class="space-y-2.5 relative z-10"></div>
+              <canvas id="past-question-canvas" class="canvas-layer absolute inset-0 w-full h-full z-20"></canvas>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2">
+              <button type="button" onclick="prevPastQuestion()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                ← Önceki
+              </button>
+              <div id="past-question-dots" class="flex flex-wrap items-center gap-1.5"></div>
+              <button type="button" onclick="nextPastQuestion()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Sonraki →
+              </button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold text-slate-900">Çıkmış Soru Optik Formu</h3>
+              <span class="text-xs text-slate-500">Baloncukları işaretle</span>
+            </div>
+
+            <div class="relative rounded-xl border-2 border-slate-800 bg-white p-4">
+              <div id="past-optical-rows" class="space-y-3 relative z-10"></div>
+              <canvas id="past-optical-canvas" class="canvas-layer absolute inset-0 w-full h-full z-20"></canvas>
+            </div>
+
+            <button type="button" onclick="submitPastTopicExam()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow transition">
+              Konuyu Kontrol Et
+            </button>
+
+            <div id="past-result-box" class="hidden rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. YANLIŞ DEFTERİ -->
+    <section id="section-mistakes" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Yanlış Defteri</h2>
+          <p class="text-xs text-slate-500">Yanlışın nedenini kaydet ve tekrar çözüm alanındaki dijital kalemle soruyu yeniden çöz.</p>
+        </div>
+        <button type="button" onclick="clearAllMistakes()" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold hover:bg-rose-100">
+          Defteri Temizle
+        </button>
+      </div>
+      <div id="mistakes-list" class="space-y-4"></div>
+    </section>
+
+    <!-- 4. LİDERLİK TABLOSU -->
+    <section id="section-leaderboard" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">3 Kişilik Liderlik Tablosu</h2>
+          <p class="text-xs text-slate-500">Oda üyelerinin net, doğruluk ve ortalama süre sıralaması.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="speakLeaderboard()" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold hover:bg-indigo-100">
+            🔊 Sıralamayı Oku
+          </button>
+          <button type="button" onclick="resetLeaderboardResults()" class="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold hover:bg-rose-100">
+            Sonuçları Sil
+          </button>
+        </div>
+      </div>
+      <div id="leaderboard-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- 5. 3 KİŞİLİK ODA -->
+    <section id="section-room" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">3 Kişilik Online Çalışma Odası</h2>
+            <p class="text-xs text-slate-500">Aynı oda kodunu paylaşarak 3 kişi canlı ilerleme ve sohbet yapabilirsin.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="room-code-input" type="text" value="LGS-303" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono font-bold w-32" />
+            <button type="button" onclick="connectRoom()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700">
+              Odaya Bağlan
+            </button>
+          </div>
+        </div>
+
+        <details class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+          <summary class="font-bold text-slate-800 cursor-pointer">
+            Farklı Cihazlar İçin Canlı Oda (Firebase Realtime Database) Ayarı
+          </summary>
+          <p class="text-slate-600 mt-1.5">
+            Kendi Firebase Realtime Database URL'ini (ör. <code>https://proje-default-rtdb.firebaseio.com</code>) girersen farklı telefon/PC'lerdeki arkadaşlarınla sohbet ve liderlik canlı senkronize olur.
+          </p>
+          <div class="flex flex-wrap gap-2 mt-2">
+            <input id="firebase-db-url-input" type="text" placeholder="https://...-default-rtdb.firebaseio.com" class="flex-1 min-w-[220px] rounded-lg border border-slate-300 px-3 py-1.5 bg-white font-mono" />
+            <button type="button" onclick="saveFirebaseDbUrl()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold">
+              Kaydet ve Bağlan
+            </button>
+          </div>
+        </details>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Senin Adın</label>
+            <input id="my-name-input" type="text" value="Oyuncu 1" onchange="updateMyName()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Koltuk</label>
+            <select id="my-seat-select" onchange="updateMySeat()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="0">1. Kişi</option>
+              <option value="1">2. Kişi</option>
+              <option value="2">3. Kişi</option>
+            </select>
+          </div>
+          <div class="flex items-end">
+            <button type="button" onclick="copyRoomLink()" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold">
+              Davet Kodunu Kopyala
+            </button>
+          </div>
+        </div>
+
+        <div id="room-connection-banner" class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
+          <span id="room-connection-text">Mod: Yerel Sekme (aynı cihaz) — Farklı cihazlar için Firebase Realtime Database URL ekle.</span>
+          <span id="room-active-code-badge" class="font-mono font-bold text-indigo-700">Oda: LGS-303</span>
+        </div>
+
+        <div id="room-seats" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+
+        <div class="border-t border-slate-200 pt-4 space-y-3">
+          <h3 class="text-sm font-bold text-slate-900">Oda Sohbeti</h3>
+          <div id="room-chat-messages" class="h-44 overflow-y-auto rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2 text-xs"></div>
+          <div class="flex gap-2">
+            <input id="room-chat-input" type="text" onkeydown="if(event.key==='Enter')sendRoomChat()" placeholder="Arkadaşlarına mesaj yaz..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <button type="button" onclick="sendRoomChat()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-bold">Gönder</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const TTS = {
+      speakingId: null,
+      speak(text, id = null) {
+        if (!('speechSynthesis' in window)) return showToast('Tarayıcı sesli okumayı desteklemiyor.');
+        if (this.speakingId === id && window.speechSynthesis.speaking) {
+          window.speechSynthesis.cancel();
+          this.speakingId = null;
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'tr-TR';
+        utter.onend = () => { this.speakingId = null; };
+        this.speakingId = id;
+        window.speechSynthesis.speak(utter);
+      }
+    };
+
+    const LGS_CATALOG = {
+      "Matematik": ["Çarpanlar ve Katlar", "Üslü İfadeler", "Kareköklü İfadeler", "Veri Analizi", "Basit Olayların Olma Olasılığı", "Cebirsel İfadeler ve Özdeşlikler", "Doğrusal Denklemler", "Eşitsizlikler", "Üçgenler", "Eşlik ve Benzerlik", "Dönüşüm Geometrisi", "Geometrik Cisimler"],
+      "Fen Bilimleri": ["Mevsimler ve İklim", "DNA ve Genetik Kod", "Basınç", "Madde ve Endüstri", "Basit Makineler", "Enerji Dönüşümleri ve Çevre Bilimi", "Elektrik Yükleri ve Elektrik Enerjisi"],
+      "Türkçe": ["Sözcükte Anlam", "Cümlede Anlam", "Parçada Anlam", "Fiilimsiler", "Cümlenin Ögeleri", "Yazım Kuralları", "Noktalama İşaretleri", "Sözel Mantık ve Görsel Okuma"],
+      "İnkılap Tarihi": ["Bir Kahraman Doğuyor", "Milli Uyanış", "Ya İstiklal Ya Ölüm", "Çağdaş Türkiye Yolunda Adımlar", "Demokratikleşme Çabaları", "Atatürk Dönemi Türk Dış Politikası", "Atatürk'ün Ölümü ve Sonrası"],
+      "İngilizce": ["Friendship", "Teen Life", "In the Kitchen", "On the Phone", "The Internet", "Adventures", "Tourism", "Chores", "Science", "Natural Forces"],
+      "Din Kültürü": ["Kader İnancı", "Zekat ve Sadaka", "Din ve Hayat", "Hz. Muhammed'in Örnekliği", "Kur'an-ı Kerim ve Özellikleri"]
+    };
+
+    function buildQuestionSet(subject, topic, diff, count = 6) {
+      const seedBase = `${subject}|${topic}|${diff}`;
+      let h = 2166136261;
+      for (let i = 0; i < seedBase.length; i++) {
+        h ^= seedBase.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      const rand = () => {
+        h ^= h << 13; h >>>= 0;
+        h ^= h >>> 17; h >>>= 0;
+        h ^= h << 5; h >>>= 0;
+        return (h >>> 0) / 4294967296;
+      };
+      const templates = [
+        (i) => ({ q: `[Öncüllü Soru - ${topic}] Aşağıdaki ifadelerden hangisi ${diff === 'hard' ? 'kesinlikle doğrudur' : 'doğrudur'}? (${i + 1})`, opts: ["Yalnız I", "I ve II", "Yalnız II", "Hiçbiri"], ans: "B", exp: `${topic} konusunda ölçütler uyumludur.` }),
+        (i) => ({ q: `[Tablo / Veri - ${subject}] ${topic} ünitesinde en yüksek verim hangi koşulda elde edilir? (#${i + 1})`, opts: ["Kontrolsüz değişken", "Bağımsız değişken tek olduğunda", "Ölçüm yapılmadığında", "Süre sınırı yokken"], ans: "B", exp: "Bağımsız değişkenin etkisi izole edilmelidir." }),
+        (i) => ({ q: `[Çeldirici - ${topic}] Hangisi ${topic} kapsamında yanlıştır? (${i + 1})`, opts: ["Koşullar değişebilir", "Her durumda tek kural istisnasız geçerlidir", "Kanıt birlikte değerlendirilir", "Kavram ilişkisi sorgulanır"], ans: "B", exp: "İstisnasız genellemeler çeldiricidir." }),
+        (i) => ({ q: `[Hata Analizi - ${topic}] Çözümdeki hatayı düzeltmek için ilk adım nedir? (${i + 1})`, opts: ["Soru kökünü yeniden okuyup varsayımı kontrol etmek", "Aynı işlemi tekrarlamak", "Not almadan geçmek", "Cevabı ezberlemek"], ans: "A", exp: "Kök-neden analizi kalıcı öğrenme sağlar." })
+      ];
+      const out = [];
+      for (let i = 0; i < count; i++) out.push(templates[Math.floor(rand() * templates.length)](i));
+      return out;
+    }
+
+    const LGS_DATA = {};
+    const TOPIC_SUMMARIES = {};
+    const PAST_QUESTIONS = [];
+
+    Object.entries(LGS_CATALOG).forEach(([subject, topics]) => {
+      LGS_DATA[subject] = {};
+      TOPIC_SUMMARIES[subject] = [];
+      topics.forEach((topic, tIdx) => {
+        const easyQs = buildQuestionSet(subject, topic, 'easy', 6);
+        const hardQs = buildQuestionSet(subject, topic, 'hard', 6);
+        LGS_DATA[subject][topic] = { easy: easyQs, hard: hardQs };
+        TOPIC_SUMMARIES[subject].push({
+          topic,
+          summary: `${subject} dersi ${topic} konusunda temel kavramlar, soru kökündeki sınırlamalar ve çeldiriciler birlikte değerlendirilmelidir.`,
+          formula: `${subject.slice(0, 3).toUpperCase()} • ${topic} Özet Kuralı`
+        });
+        [2023, 2024].forEach((yr, yIdx) => {
+          const qObj = hardQs[yIdx] || easyQs[0];
+          PAST_QUESTIONS.push({ id: `past-${subject}-${tIdx}-${yr}`, year: `${yr} LGS Tarzı`, subject, topic, q: qObj.q, opts: qObj.opts, ans: qObj.ans, exp: qObj.exp });
+        });
+      });
+    });
+
+    const STORAGE_KEYS = { mistakes: 'lgs_mistakes_v1', leaderboard: 'lgs_leaderboard_v1', room: 'lgs_room_v1' };
+    const defaultLeaderboard = () => ([
+      { seat: 0, name: 'Oyuncu 1', net: 0, answered: 0, accuracy: 0, avgSec: 0 },
+      { seat: 1, name: 'Oyuncu 2', net: 0, answered: 0, accuracy: 0, avgSec: 0 },
+      { seat: 2, name: 'Oyuncu 3', net: 0, answered: 0, accuracy: 0, avgSec: 0 }
+    ]);
+    const safeLoadJSON = (k, fb) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : fb; } catch (_) { return fb; } };
+
+    const state = {
+      gridDifficulty: 'ALL', subject: 'Matematik', topic: 'Çarpanlar ve Katlar', difficulty: 'easy',
+      qIndex: 0, answers: {}, submitted: false, secondsLeft: 600, timerId: null, examStartTime: Date.now(),
+      penTool: 'pen', resultFilter: 'ALL', lastResultDetails: [],
+      mistakes: safeLoadJSON(STORAGE_KEYS.mistakes, []),
+      leaderboard: safeLoadJSON(STORAGE_KEYS.leaderboard, defaultLeaderboard()),
+      room: safeLoadJSON(STORAGE_KEYS.room, { code: 'LGS-303', mySeat: 0, messages: [] })
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function populateSubjectFilters() {
+      const subjects = Object.keys(LGS_CATALOG);
+      ['grid-subject-filter', 'summary-subject-filter', 'past-subject-filter'].forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        sel.innerHTML = '<option value="ALL">Tüm Dersler</option>';
+        subjects.forEach(sub => sel.add(new Option(sub, sub)));
+      });
+      populatePastTopicFilter();
+    }
+
+    function switchTab(tab) {
+      const sections = { exam: 'section-exam', summaries: 'section-summaries', past: 'section-past', mistakes: 'section-mistakes', leaderboard: 'section-leaderboard', room: 'section-room' };
+      Object.entries(sections).forEach(([key, id]) => {
+        const sec = document.getElementById(id);
+        const btn = document.getElementById('tab-' + key);
+        if (sec) sec.classList.toggle('hidden', key !== tab);
+        if (btn) btn.className = key === tab ? 'px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-white text-indigo-700 shadow-sm transition whitespace-nowrap flex items-center gap-1.5' : 'px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition whitespace-nowrap flex items-center gap-1.5';
+      });
+      if (tab === 'summaries') renderSummaries();
+      if (tab === 'past') renderPastQuestions();
+      if (tab === 'mistakes') renderMistakes();
+      if (tab === 'leaderboard') renderLeaderboard();
+      if (tab === 'room') renderRoomUI();
+      requestAnimationFrame(resizeCanvases);
+    }
+
+    function setGridDifficulty(diff) {
+      state.gridDifficulty = diff;
+      ['all', 'easy', 'hard'].forEach(d => {
+        const btn = document.getElementById('grid-diff-' + d);
+        if (!btn) return;
+        const active = (d === 'all' && diff === 'ALL') || d === diff;
+        btn.className = active ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm' : 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900';
+      });
+      renderTestGrid();
+    }
+
+    function renderTestGrid() {
+      const subFilter = document.getElementById('grid-subject-filter').value;
+      const container = document.getElementById('test-boxes-grid');
+      const cards = [];
+      Object.entries(LGS_DATA).forEach(([subject, topics]) => {
+        if (subFilter !== 'ALL' && subFilter !== subject) return;
+        Object.entries(topics).forEach(([topic, levels]) => {
+          ['easy', 'hard'].forEach(diff => {
+            if (state.gridDifficulty !== 'ALL' && state.gridDifficulty !== diff) return;
+            const isEasy = diff === 'easy';
+            cards.push(`<button type="button" onclick="startTestFromBox('${subject.replace(/'/g, "\\'")}', '${topic.replace(/'/g, "\\'")}', '${diff}')" class="text-left p-4 rounded-2xl border border-slate-200 hover:border-indigo-500 bg-white hover:bg-indigo-50/40 shadow-sm transition flex flex-col justify-between gap-3"><div><div class="flex items-center justify-between gap-2"><span class="text-[11px] font-bold text-indigo-600 uppercase">${subject}</span><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${isEasy ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${isEasy ? 'Basit' : 'Zor'}</span></div><div class="text-sm sm:text-base font-bold text-slate-900 mt-1">${topic}</div></div><div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-500"><span>${levels[diff].length} Soru • Optik</span><span class="font-bold text-indigo-600">Çöz →</span></div></button>`);
+          });
+        });
+      });
+      container.innerHTML = cards.join('');
+    }
+
+    function startTestFromBox(subject, topic, diff) {
+      state.subject = subject; state.topic = topic; state.difficulty = diff;
+      state.qIndex = 0; state.answers = {}; state.submitted = false;
+      state.secondsLeft = diff === 'hard' ? 720 : 600; state.examStartTime = Date.now();
+      document.getElementById('active-test-title').textContent = `${subject} — ${topic}`;
+      document.getElementById('test-grid-panel').classList.add('hidden');
+      document.getElementById('active-exam-panel').classList.remove('hidden');
+      clearCanvas(); renderQuestionAndOptical(); requestAnimationFrame(resizeCanvases); startTimer();
+    }
+
+    function backToTestGrid() {
+      clearInterval(state.timerId);
+      document.getElementById('active-exam-panel').classList.add('hidden');
+      document.getElementById('test-grid-panel').classList.remove('hidden');
+    }
+
+    function startTimer() {
+      clearInterval(state.timerId);
+      updateTimerDisplay();
+      state.timerId = setInterval(() => {
+        if (state.submitted) return clearInterval(state.timerId);
+        state.secondsLeft = Math.max(0, state.secondsLeft - 1);
+        updateTimerDisplay();
+        if (state.secondsLeft === 0) submitExam();
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      document.getElementById('timer-display').textContent = `${String(Math.floor(state.secondsLeft / 60)).padStart(2, '0')}:${String(state.secondsLeft % 60).padStart(2, '0')}`;
+    }
+
+    const getQuestions = () => LGS_DATA[state.subject]?.[state.topic]?.[state.difficulty] || [];
+    function selectAnswer(qIdx, opt) { if (!state.submitted) { state.answers[qIdx] = opt; renderQuestionAndOptical(); pushRoomProgress(); } }
+    function prevQuestion() { const qs = getQuestions(); state.qIndex = (state.qIndex - 1 + qs.length) % qs.length; renderQuestionAndOptical(); }
+    function nextQuestion() { const qs = getQuestions(); state.qIndex = (state.qIndex + 1) % qs.length; renderQuestionAndOptical(); }
+    function speakCurrentQuestion() { const q = getQuestions()[state.qIndex]; if (q) TTS.speak(q.q, 'q-' + state.qIndex); }
+
+    function renderQuestionAndOptical() {
+      const qs = getQuestions(); const q = qs[state.qIndex]; if (!q) return;
+      const letters = ['A', 'B', 'C', 'D'];
+      document.getElementById('question-counter').textContent = `Soru ${state.qIndex + 1} / ${qs.length}`;
+      document.getElementById('question-text').textContent = q.q;
+      document.getElementById('options-list').innerHTML = q.opts.map((opt, idx) => {
+        const l = letters[idx]; const chosen = state.answers[state.qIndex] === l;
+        let cls = 'border-slate-200 bg-white text-slate-800 hover:border-indigo-400';
+        if (state.submitted) { if (l === q.ans) cls = 'border-emerald-600 bg-emerald-50 text-emerald-900 font-semibold'; else if (chosen) cls = 'border-rose-600 bg-rose-50 text-rose-900 font-semibold'; }
+        else if (chosen) cls = 'border-indigo-600 bg-indigo-50 text-indigo-900 font-semibold';
+        return `<button type="button" onclick="selectAnswer(${state.qIndex}, '${l}')" class="w-full text-left p-3 rounded-xl border text-sm flex items-center gap-3 transition ${cls}"><span class="w-7 h-7 rounded-full border border-current flex items-center justify-center font-bold text-xs">${l}</span><span>${opt}</span></button>`;
+      }).join('');
+      document.getElementById('question-dots').innerHTML = qs.map((_, i) => `<button type="button" onclick="state.qIndex=${i};renderQuestionAndOptical();" class="w-7 h-7 rounded-lg text-xs font-bold ${i === state.qIndex ? 'bg-indigo-600 text-white' : state.answers[i] ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}">${i + 1}</button>`).join('');
+      document.getElementById('optical-rows').innerHTML = qs.map((item, i) => `<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0"><button type="button" onclick="state.qIndex=${i};renderQuestionAndOptical();" class="text-xs font-bold text-slate-700 w-8 text-left">${i + 1}.</button><div class="flex items-center gap-2">${letters.map(l => {
+        const isChosen = state.answers[i] === l;
+        let cls = 'border-slate-400 text-slate-700 bg-white hover:border-indigo-600';
+        if (state.submitted) { if (l === item.ans) cls = 'border-emerald-600 bg-emerald-600 text-white'; else if (isChosen) cls = 'border-rose-600 bg-rose-600 text-white'; }
+        else if (isChosen) cls = 'border-slate-900 bg-slate-900 text-white';
+        return `<button type="button" onclick="selectAnswer(${i}, '${l}')" class="optical-bubble w-7 h-7 rounded-full border-2 text-xs font-bold flex items-center justify-center ${cls}">${l}</button>`;
+      }).join('')}</div></div>`).join('');
+    }
+
+    function submitExam() {
+      const qs = getQuestions(); state.submitted = true; clearInterval(state.timerId);
+      let correct = 0, wrong = 0, empty = 0;
+      state.lastResultDetails = qs.map((q, i) => {
+        const chosen = state.answers[i] || null;
+        if (!chosen) { empty++; return { index: i + 1, question: q.q, chosen, correct: q.ans, exp: q.exp, status: 'EMPTY' }; }
+        if (chosen === q.ans) { correct++; return { index: i + 1, question: q.q, chosen, correct: q.ans, exp: q.exp, status: 'CORRECT' }; }
+        wrong++; addMistake({ subject: state.subject, topic: state.topic, question: q.q, chosen, correct: q.ans, exp: q.exp });
+        return { index: i + 1, question: q.q, chosen, correct: q.ans, exp: q.exp, status: 'WRONG' };
+      });
+      const net = Math.max(0, +(correct - wrong / 3).toFixed(2));
+      const seat = Number(state.room.mySeat || 0);
+      state.leaderboard[seat] = { seat, name: document.getElementById('my-name-input').value.trim() || `Oyuncu ${seat + 1}`, net: +(state.leaderboard[seat].net + net).toFixed(2), answered: state.leaderboard[seat].answered + qs.length, accuracy: Math.round((correct / Math.max(1, qs.length)) * 100), avgSec: Math.round(Math.max(1, (Date.now() - state.examStartTime) / 1000) / Math.max(1, qs.length)) };
+      localStorage.setItem(STORAGE_KEYS.leaderboard, JSON.stringify(state.leaderboard));
+      document.getElementById('result-card').classList.remove('hidden');
+      document.getElementById('result-stats').innerHTML = `<div class="bg-white p-2 rounded-xl border"><div class="text-xs text-slate-500">Doğru</div><div class="text-base font-extrabold text-emerald-600">${correct}</div></div><div class="bg-white p-2 rounded-xl border"><div class="text-xs text-slate-500">Yanlış</div><div class="text-base font-extrabold text-rose-600">${wrong}</div></div><div class="bg-white p-2 rounded-xl border"><div class="text-xs text-slate-500">Boş</div><div class="text-base font-extrabold text-amber-600">${empty}</div></div><div class="bg-white p-2 rounded-xl border"><div class="text-xs text-slate-500">Net</div><div class="text-base font-extrabold text-indigo-600">${net}</div></div>`;
+      document.getElementById('result-advice').textContent = wrong > 0 ? `${wrong} yanlış soru Yanlış Defteri'ne eklendi.` : 'Tüm soruları doğru yaptın!';
+      renderResultReview(); renderQuestionAndOptical(); updateMistakeBadge(); pushRoomProgress(); showToast(`Test bitti! ${net} Net`);
+    }
+
+    function setResultFilter(f) { state.resultFilter = f; renderResultReview(); }
+    function renderResultReview() {
+      const items = state.lastResultDetails.filter(d => state.resultFilter === 'ALL' || d.status === state.resultFilter);
+      document.getElementById('result-review-list').innerHTML = items.map(d => `<div class="bg-white p-3 rounded-xl border border-slate-200 text-xs space-y-1"><div class="flex justify-between"><span class="font-bold">Soru ${d.index}</span><span class="font-bold">${d.status}</span></div><p>${d.question}</p><p class="text-slate-500">Senin: <b>${d.chosen || 'Boş'}</b> • Doğru: <b>${d.correct}</b></p></div>`).join('');
+    }
+    function speakResultSummary() { const t = document.getElementById('result-advice').textContent; if (t) TTS.speak(t, 'result'); }
+
+    // ==================== DİJİTAL KALEM ====================
+    const examCanvases = {};
+    function setPenTool(tool) {
+      state.penTool = tool;
+      ['pen', 'highlighter', 'eraser'].forEach(t => {
+        const btn = document.getElementById('tool-' + t);
+        if (btn) btn.className = t === tool ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white' : 'px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200';
+      });
+    }
+    function undoCanvas() {
+      ['question-canvas', 'optical-canvas'].forEach(id => {
+        const e = examCanvases[id]; if (!e) return;
+        const prev = e.history.pop();
+        if (prev) e.ctx.putImageData(prev, 0, 0); else e.ctx.clearRect(0, 0, e.canvas.width, e.canvas.height);
+      });
+    }
+    function clearCanvas() {
+      ['question-canvas', 'optical-canvas'].forEach(id => {
+        const e = examCanvases[id]; if (!e) return;
+        e.history.length = 0; e.ctx.clearRect(0, 0, e.canvas.width, e.canvas.height);
+      });
+    }
+    function initExamCanvas(id) {
+      const canvas = document.getElementById(id); if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      examCanvases[id] = { canvas, ctx, history: [], drawing: false, last: null };
+      const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const cx = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: ((cx - rect.left) / rect.width) * canvas.width, y: ((cy - rect.top) / rect.height) * canvas.height };
+      };
+      canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); const entry = examCanvases[id]; entry.history.push(ctx.getImageData(0, 0, canvas.width, canvas.height)); entry.drawing = true; entry.last = getPos(e); });
+      canvas.addEventListener('pointermove', (e) => {
+        const entry = examCanvases[id]; if (!entry?.drawing) return; e.preventDefault();
+        const p = getPos(e);
+        const isPast = id.startsWith('past-');
+        const tool = isPast ? pastState.penTool : state.penTool;
+        const color = document.getElementById(isPast ? 'past-pen-color' : 'pen-color')?.value || '#1d4ed8';
+        const size = Number(document.getElementById(isPast ? 'past-pen-size' : 'pen-size')?.value || 3);
+        ctx.save();
+        if (tool === 'eraser') { ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = size * 3; ctx.strokeStyle = 'rgba(0,0,0,1)'; }
+        else if (tool === 'highlighter') { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.28; ctx.lineWidth = size * 3.5; ctx.strokeStyle = color; }
+        else { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.lineWidth = size; ctx.strokeStyle = color; }
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(entry.last.x, entry.last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.restore();
+        entry.last = p;
+      });
+      canvas.addEventListener('pointerup', () => { const entry = examCanvases[id]; if (entry) entry.drawing = false; });
+      canvas.addEventListener('pointerleave', () => { const entry = examCanvases[id]; if (entry) entry.drawing = false; });
+    }
+    function resizeCanvases() {
+      const ids = [];
+      if (!document.getElementById('active-exam-panel')?.classList.contains('hidden')) ids.push('question-canvas', 'optical-canvas');
+      if (!document.getElementById('past-active-panel')?.classList.contains('hidden')) ids.push('past-question-canvas', 'past-optical-canvas');
+      ids.forEach(id => {
+        const entry = examCanvases[id]; if (!entry) return;
+        const { canvas, ctx } = entry; const rect = canvas.getBoundingClientRect();
+        const w = Math.max(1, Math.round(rect.width)); const h = Math.max(1, Math.round(rect.height));
+        if (canvas.width === w && canvas.height === h) return;
+        let snap = null;
+        if (canvas.width > 0 && canvas.height > 0) { const tmp = document.createElement('canvas'); tmp.width = canvas.width; tmp.height = canvas.height; tmp.getContext('2d').drawImage(canvas, 0, 0); snap = tmp; }
+        canvas.width = w; canvas.height = h;
+        if (snap) ctx.drawImage(snap, 0, 0, w, h);
+      });
+    }
+
+    // ==================== KONU ÖZETLERİ ====================
+    function renderSummaries() {
+      const sub = document.getElementById('summary-subject-filter').value;
+      const items = [];
+      Object.entries(TOPIC_SUMMARIES).forEach(([subject, list]) => {
+        if (sub !== 'ALL' && sub !== subject) return;
+        list.forEach(item => items.push({ subject, ...item }));
+      });
+      document.getElementById('summaries-grid').innerHTML = items.map(it => `<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-2"><div class="flex items-center justify-between"><span class="text-xs font-bold text-indigo-600 uppercase">${it.subject}</span><button type="button" onclick="TTS.speak('${it.topic}. ${it.summary}', 'sum-${it.topic}')" class="px-2 py-1 rounded bg-slate-100 text-xs font-bold">🔊 Oku</button></div><h3 class="text-base font-bold text-slate-900">${it.topic}</h3><p class="text-xs text-slate-600 leading-relaxed">${it.summary}</p><div class="text-[11px] font-mono bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700">${it.formula}</div></div>`).join('');
+    }
+
+    // ==================== ÇIKMIŞ SORULAR ====================
+    const pastAnswers = {};
+    const pastState = { subject: null, topic: null, qIndex: 0, submitted: false, penTool: 'pen' };
+    function populatePastTopicFilter() {
+      const sub = document.getElementById('past-subject-filter').value;
+      const topicSel = document.getElementById('past-topic-filter');
+      const topics = new Set();
+      PAST_QUESTIONS.forEach(p => { if (sub === 'ALL' || p.subject === sub) topics.add(p.topic); });
+      topicSel.innerHTML = '<option value="ALL">Tüm Konular</option>';
+      topics.forEach(t => topicSel.add(new Option(t, t)));
+    }
+    const getPastTopicQuestions = (subject, topic) => PAST_QUESTIONS.filter(p => p.subject === subject && p.topic === topic);
+    function startPastTopicFromBox(subject, topic) {
+      pastState.subject = subject; pastState.topic = topic; pastState.qIndex = 0; pastState.submitted = false;
+      document.getElementById('past-active-title').textContent = `${subject} — ${topic}`;
+      document.getElementById('past-result-box').classList.add('hidden');
+      document.getElementById('past-grid-panel').classList.add('hidden');
+      document.getElementById('past-active-panel').classList.remove('hidden');
+      clearPastCanvas(); renderPastActiveExam(); requestAnimationFrame(resizeCanvases);
+    }
+    function backToPastGrid() { document.getElementById('past-active-panel').classList.add('hidden'); document.getElementById('past-grid-panel').classList.remove('hidden'); renderPastQuestions(); }
+    function setPastPenTool(tool) { pastState.penTool = tool; ['pen', 'highlighter', 'eraser'].forEach(t => { const b = document.getElementById('past-tool-' + t); if (b) b.className = t === tool ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white' : 'px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-700 border border-slate-200'; }); }
+    function undoPastCanvas() { ['past-question-canvas', 'past-optical-canvas'].forEach(id => { const e = examCanvases[id]; if (!e) return; const p = e.history.pop(); if (p) e.ctx.putImageData(p, 0, 0); else e.ctx.clearRect(0, 0, e.canvas.width, e.canvas.height); }); }
+    function clearPastCanvas() { ['past-question-canvas', 'past-optical-canvas'].forEach(id => { const e = examCanvases[id]; if (!e) return; e.history.length = 0; e.ctx.clearRect(0, 0, e.canvas.width, e.canvas.height); }); }
+    function answerPastQuestion(id, l) { if (!pastState.submitted) { pastAnswers[id] = l; renderPastActiveExam(); } }
+    function prevPastQuestion() { const qs = getPastTopicQuestions(pastState.subject, pastState.topic); if (qs.length) { pastState.qIndex = (pastState.qIndex - 1 + qs.length) % qs.length; renderPastActiveExam(); } }
+    function nextPastQuestion() { const qs = getPastTopicQuestions(pastState.subject, pastState.topic); if (qs.length) { pastState.qIndex = (pastState.qIndex + 1) % qs.length; renderPastActiveExam(); } }
+    function speakCurrentPastQuestion() { const q = getPastTopicQuestions(pastState.subject, pastState.topic)[pastState.qIndex]; if (q) TTS.speak(q.q, 'past-' + q.id); }
+    function submitPastTopicExam() {
+      const qs = getPastTopicQuestions(pastState.subject, pastState.topic); if (!qs.length) return;
+      pastState.submitted = true; let correct = 0, wrong = 0, empty = 0;
+      qs.forEach(item => {
+        const chosen = pastAnswers[item.id];
+        if (!chosen) empty++; else if (chosen === item.ans) correct++; else { wrong++; addMistake({ subject: item.subject, topic: item.topic, question: `[Çıkmış] ${item.q}`, chosen, correct: item.ans, exp: item.exp }); }
+      });
+      updateMistakeBadge();
+      const box = document.getElementById('past-result-box'); box.classList.remove('hidden');
+      box.innerHTML = `<div class="font-extrabold">Kontrol Tamamlandı</div><div>Doğru: <b>${correct}</b> • Yanlış: <b>${wrong}</b> • Boş: <b>${empty}</b></div>`;
+      renderPastActiveExam();
+    }
+    function renderPastActiveExam() {
+      const qs = getPastTopicQuestions(pastState.subject, pastState.topic); const q = qs[pastState.qIndex]; if (!q) return;
+      const letters = ['A', 'B', 'C', 'D'];
+      document.getElementById('past-question-counter').textContent = `Soru ${pastState.qIndex + 1} / ${qs.length}`;
+      document.getElementById('past-question-year').textContent = `${q.year} • ${q.topic}`;
+      document.getElementById('past-question-text').textContent = q.q;
+      document.getElementById('past-options-list').innerHTML = q.opts.map((opt, idx) => {
+        const l = letters[idx]; const chosen = pastAnswers[q.id] === l;
+        let cls = 'border-slate-200 bg-white text-slate-800 hover:border-indigo-400';
+        if (pastState.submitted) { if (l === q.ans) cls = 'border-emerald-600 bg-emerald-50 text-emerald-900 font-semibold'; else if (chosen) cls = 'border-rose-600 bg-rose-50 text-rose-900 font-semibold'; }
+        else if (chosen) cls = 'border-indigo-600 bg-indigo-50 text-indigo-900 font-semibold';
+        return `<button type="button" onclick="answerPastQuestion('${q.id}', '${l}')" class="w-full text-left p-3 rounded-xl border text-sm flex items-center gap-3 transition ${cls}"><span class="w-7 h-7 rounded-full border border-current flex items-center justify-center font-bold text-xs">${l}</span><span>${opt}</span></button>`;
+      }).join('');
+      document.getElementById('past-question-dots').innerHTML = qs.map((item, i) => `<button type="button" onclick="pastState.qIndex=${i};renderPastActiveExam();" class="w-7 h-7 rounded-lg text-xs font-bold ${i === pastState.qIndex ? 'bg-indigo-600 text-white' : pastAnswers[item.id] ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}">${i + 1}</button>`).join('');
+      document.getElementById('past-optical-rows').innerHTML = qs.map((item, i) => `<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0"><button type="button" onclick="pastState.qIndex=${i};renderPastActiveExam();" class="text-xs font-bold text-slate-700 w-8 text-left">${i + 1}.</button><div class="flex items-center gap-2">${letters.map(l => {
+        const isChosen = pastAnswers[item.id] === l;
+        let cls = 'border-slate-400 text-slate-700 bg-white hover:border-indigo-600';
+        if (pastState.submitted) { if (l === item.ans) cls = 'border-emerald-600 bg-emerald-600 text-white'; else if (isChosen) cls = 'border-rose-600 bg-rose-600 text-white'; }
+        else if (isChosen) cls = 'border-slate-900 bg-slate-900 text-white';
+        return `<button type="button" onclick="answerPastQuestion('${item.id}', '${l}')" class="optical-bubble w-7 h-7 rounded-full border-2 text-xs font-bold flex items-center justify-center ${cls}">${l}</button>`;
+      }).join('')}</div></div>`).join('');
+    }
+    function renderPastQuestions() {
+      const subSel = document.getElementById('past-subject-filter'); const topicSel = document.getElementById('past-topic-filter');
+      const sub = subSel.value;
+      if (topicSel.dataset.lastSub !== sub) { populatePastTopicFilter(); topicSel.dataset.lastSub = sub; }
+      const topic = topicSel.value;
+      const groups = [];
+      Object.entries(LGS_CATALOG).forEach(([subject, topics]) => {
+        if (sub !== 'ALL' && sub !== subject) return;
+        topics.forEach(t => { if (topic !== 'ALL' && topic !== t) return; groups.push({ subject, topic: t, count: getPastTopicQuestions(subject, t).length }); });
+      });
+      document.getElementById('past-boxes-grid').innerHTML = groups.map(g => `<button type="button" onclick="startPastTopicFromBox('${g.subject.replace(/'/g, "\\'")}', '${g.topic.replace(/'/g, "\\'")}')" class="text-left p-4 rounded-2xl border border-slate-200 hover:border-indigo-500 bg-white hover:bg-indigo-50/40 shadow-sm transition flex flex-col justify-between gap-3"><div><div class="flex items-center justify-between gap-2"><span class="text-[11px] font-bold text-indigo-600 uppercase">${g.subject}</span><span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-700">Optik</span></div><div class="text-sm sm:text-base font-bold text-slate-900 mt-1">${g.topic}</div></div><div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-500"><span>${g.count} Çıkmış Soru</span><span class="font-bold text-indigo-600">Çöz →</span></div></button>`).join('');
+    }
+
+    // ==================== YANLIŞ DEFTERİ ====================
+    function addMistake(item) {
+      if (state.mistakes.some(m => m.question === item.question)) return;
+      state.mistakes.unshift({ id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...item, reasonType: 'Dikkat Hatası', reasonNote: '', drawingData: '' });
+      localStorage.setItem(STORAGE_KEYS.mistakes, JSON.stringify(state.mistakes));
+    }
+    function updateMistakeBadge() { document.getElementById('mistake-badge').textContent = state.mistakes.length; }
+    function updateMistakeReason(id, field, value) { const m = state.mistakes.find(x => x.id === id); if (m) { m[field] = value; localStorage.setItem(STORAGE_KEYS.mistakes, JSON.stringify(state.mistakes)); } }
+    function clearMistakeDrawing(id) {
+      const m = state.mistakes.find(x => x.id === id); if (m) m.drawingData = '';
+      localStorage.setItem(STORAGE_KEYS.mistakes, JSON.stringify(state.mistakes));
+      const c = document.getElementById('mcanvas-' + id); if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+    }
+    function deleteMistake(id) { state.mistakes = state.mistakes.filter(x => x.id !== id); localStorage.setItem(STORAGE_KEYS.mistakes, JSON.stringify(state.mistakes)); updateMistakeBadge(); renderMistakes(); }
+    function clearAllMistakes() { state.mistakes = []; localStorage.setItem(STORAGE_KEYS.mistakes, '[]'); updateMistakeBadge(); renderMistakes(); }
+    function renderMistakes() {
+      const container = document.getElementById('mistakes-list');
+      if (!state.mistakes.length) { container.innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">Henüz yanlış soru kaydı yok.</div>'; return; }
+      container.innerHTML = state.mistakes.map(m => `<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3"><div class="flex justify-between items-center"><span class="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 text-xs font-bold">${m.subject} • ${m.topic}</span><button type="button" onclick="deleteMistake('${m.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">Sil</button></div><p class="text-sm font-bold">${m.question}</p><div class="grid grid-cols-1 md:grid-cols-3 gap-2"><select onchange="updateMistakeReason('${m.id}','reasonType',this.value)" class="rounded-lg border p-2 text-xs">${['Dikkat Hatası','Konu Eksiği','İşlem Hatası'].map(r => `<option ${m.reasonType===r?'selected':''}>${r}</option>`).join('')}</select><input type="text" value="${(m.reasonNote||'').replace(/"/g,'&quot;')}" oninput="updateMistakeReason('${m.id}','reasonNote',this.value)" placeholder="Kısa not..." class="md:col-span-2 rounded-lg border p-2 text-xs" /></div><div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-600">Tekrar Çözüm Alanı</span><button type="button" onclick="clearMistakeDrawing('${m.id}')" class="text-xs font-bold text-rose-600">Çizimi Temizle</button></div><canvas id="mcanvas-${m.id}" width="700" height="150" class="mistake-canvas w-full h-36 rounded-xl border border-slate-300 bg-slate-50"></canvas></div>`).join('');
+      state.mistakes.forEach(m => {
+        const c = document.getElementById('mcanvas-' + m.id); if (!c) return;
+        const ctx = c.getContext('2d');
+        if (m.drawingData) { const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0); img.src = m.drawingData; }
+        let drawing = false;
+        const pos = (e) => { const r = c.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * c.width, y: ((e.clientY - r.top) / r.height) * c.height }; };
+        c.addEventListener('pointerdown', (e) => { drawing = true; ctx.beginPath(); const p = pos(e); ctx.moveTo(p.x, p.y); });
+        c.addEventListener('pointermove', (e) => { if (!drawing) return; const p = pos(e); ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = '#1d4ed8'; ctx.lineTo(p.x, p.y); ctx.stroke(); });
+        c.addEventListener('pointerup', () => { drawing = false; m.drawingData = c.toDataURL(); localStorage.setItem(STORAGE_KEYS.mistakes, JSON.stringify(state.mistakes)); });
+      });
+    }
+
+    // ==================== LİDERLİK TABLOSU ====================
+    function renderLeaderboard() {
+      const sorted = [...state.leaderboard].sort((a, b) => b.net - a.net);
+      document.getElementById('leaderboard-grid').innerHTML = sorted.map((p, idx) => `<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-2"><div class="text-xs font-extrabold text-indigo-600">#${idx + 1} Sıra</div><div class="text-lg font-bold text-slate-900">${p.name}</div><div class="text-2xl font-extrabold text-slate-900">${p.net} Net</div><div class="text-xs text-slate-500">Doğruluk: %${p.accuracy} • Ort: ${p.avgSec} sn</div></div>`).join('');
+    }
+    function speakLeaderboard() { const s = [...state.leaderboard].sort((a, b) => b.net - a.net); TTS.speak(s.map((p, i) => `${i + 1}. ${p.name}, ${p.net} net`).join('. '), 'lb'); }
+    function resetLeaderboardResults() { state.leaderboard = defaultLeaderboard(); localStorage.setItem(STORAGE_KEYS.leaderboard, JSON.stringify(state.leaderboard)); renderLeaderboard(); }
+
+    // ==================== 3 KİŞİLİK ODA ====================
+    const FIREBASE_URL_KEY = 'lgs_firebase_rtdb_url_v1';
+    const roomChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('lgs_3p_room_v1') : null;
+    let firebasePollTimer = null, lastRemoteChatCount = 0;
+
+    const getFirebaseDbUrl = () => { try { return (localStorage.getItem(FIREBASE_URL_KEY) || '').trim().replace(/\/+$/, ''); } catch (_) { return ''; } };
+    function saveFirebaseDbUrl() {
+      const val = (document.getElementById('firebase-db-url-input')?.value || '').trim().replace(/\/+$/, '');
+      try { if (val) localStorage.setItem(FIREBASE_URL_KEY, val); else localStorage.removeItem(FIREBASE_URL_KEY); } catch (_) {}
+      connectRoom(); showToast(val ? 'Firebase canlı oda bağlandı!' : 'Yerel sekme moduna geçildi.');
+    }
+    async function firebaseRoomRequest(path, method = 'GET', body = null) {
+      const base = getFirebaseDbUrl(); if (!base) return null;
+      const url = `${base}/rooms/${encodeURIComponent(state.room.code || 'LGS-303')}/${path}.json`;
+      const opts = { method, headers: { 'Content-Type': 'application/json' } };
+      if (body !== null) opts.body = JSON.stringify(body);
+      const res = await fetch(url, opts); if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }
+    function startFirebaseSync() {
+      clearInterval(firebasePollTimer); const base = getFirebaseDbUrl(); if (!base) return;
+      const poll = async () => {
+        try {
+          const data = await firebaseRoomRequest('', 'GET'); if (!data) return;
+          if (Array.isArray(data.members)) {
+            data.members.forEach((m, idx) => { if (m && idx <= 2 && idx !== state.room.mySeat) state.leaderboard[idx] = { seat: idx, name: m.name || `Oyuncu ${idx + 1}`, net: Number(m.net || 0), answered: Number(m.answered || 0), accuracy: Number(m.accuracy || 0), avgSec: Number(m.avgSec || 0) }; });
+            localStorage.setItem(STORAGE_KEYS.leaderboard, JSON.stringify(state.leaderboard));
+          }
+          if (data.messages && typeof data.messages === 'object') {
+            const msgs = Object.values(data.messages).filter(Boolean);
+            if (msgs.length !== lastRemoteChatCount) { lastRemoteChatCount = msgs.length; state.room.messages = msgs.slice(-80); localStorage.setItem(STORAGE_KEYS.room, JSON.stringify(state.room)); renderRoomChat(); }
+          }
+          renderRoomUI();
+        } catch (_) {}
+      };
+      poll(); firebasePollTimer = setInterval(poll, 2500);
+    }
+    if (roomChannel) roomChannel.onmessage = (e) => { if (e.data?.type === 'chat') { state.room.messages.push(e.data.msg); localStorage.setItem(STORAGE_KEYS.room, JSON.stringify(state.room)); renderRoomChat(); } };
+    function connectRoom() {
+      state.room.code = (document.getElementById('room-code-input').value.trim() || 'LGS-303').toUpperCase();
+      document.getElementById('room-code-input').value = state.room.code;
+      localStorage.setItem(STORAGE_KEYS.room, JSON.stringify(state.room));
+      const hasFb = !!getFirebaseDbUrl();
+      document.getElementById('room-status-dot').className = hasFb ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-amber-400';
+      document.getElementById('room-connection-text').textContent = hasFb ? 'Mod: Canlı Online (Firebase Realtime Database aktif)' : 'Mod: Yerel Sekme (aynı cihaz) — Farklı cihazlar için Firebase Realtime Database URL ekle.';
+      document.getElementById('room-active-code-badge').textContent = `Oda: ${state.room.code}`;
+      startFirebaseSync(); pushRoomProgress(); renderRoomUI();
+    }
+    function updateMyName() { state.leaderboard[state.room.mySeat].name = document.getElementById('my-name-input').value.trim() || 'Oyuncu'; localStorage.setItem(STORAGE_KEYS.leaderboard, JSON.stringify(state.leaderboard)); pushRoomProgress(); renderRoomUI(); }
+    function updateMySeat() { state.room.mySeat = Number(document.getElementById('my-seat-select').value); localStorage.setItem(STORAGE_KEYS.room, JSON.stringify(state.room)); pushRoomProgress(); renderRoomUI(); }
+    function pushRoomProgress() {
+      renderRoomUI(); if (!getFirebaseDbUrl()) return;
+      const seat = Number(state.room.mySeat || 0); const entry = state.leaderboard[seat];
+      firebaseRoomRequest(`members/${seat}`, 'PUT', { name: entry?.name || `Oyuncu ${seat + 1}`, net: Number(entry?.net || 0), answered: Number(entry?.answered || 0), accuracy: Number(entry?.accuracy || 0), avgSec: Number(entry?.avgSec || 0), updatedAt: Date.now() }).catch(() => {});
+    }
+    function copyRoomLink() {
+      const url = new URL(window.location.href); url.searchParams.set('room', state.room.code || 'LGS-303');
+      const fbUrl = getFirebaseDbUrl(); if (fbUrl) url.searchParams.set('db', fbUrl);
+      const tmp = document.createElement('input'); tmp.value = url.toString(); document.body.appendChild(tmp); tmp.select(); document.execCommand('copy'); tmp.remove();
+      showToast('Davet linki kopyalandı!');
+    }
+    function sendRoomChat() {
+      const inp = document.getElementById('room-chat-input'); const text = inp.value.trim(); if (!text) return;
+      const msg = { sender: document.getElementById('my-name-input').value.trim() || 'Oyuncu', text, ts: Date.now() };
+      state.room.messages.push(msg); localStorage.setItem(STORAGE_KEYS.room, JSON.stringify(state.room));
+      if (roomChannel) roomChannel.postMessage({ type: 'chat', msg });
+      if (getFirebaseDbUrl()) firebaseRoomRequest('messages', 'POST', msg).catch(() => {});
+      inp.value = ''; renderRoomChat();
+    }
+    function renderRoomChat() { const el = document.getElementById('room-chat-messages'); el.innerHTML = state.room.messages.map(m => `<div><b class="text-indigo-700">${m.sender}:</b> ${m.text}</div>`).join(''); el.scrollTop = el.scrollHeight; }
+    function renderRoomUI() {
+      document.getElementById('my-seat-select').value = state.room.mySeat;
+      document.getElementById('room-seats').innerHTML = [0, 1, 2].map(i => {
+        const p = state.leaderboard[i]; const isMe = i === state.room.mySeat;
+        return `<div class="rounded-2xl border ${isMe ? 'border-indigo-500 bg-indigo-50/40' : 'border-slate-200 bg-slate-50'} p-4 space-y-1"><div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-500">${i + 1}. Kişi</span>${isMe ? '<span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">SEN</span>' : ''}</div><div class="text-base font-bold text-slate-900">${p.name}</div><div class="text-xs text-slate-600">Toplam Net: <b>${p.net}</b></div></div>`;
+      }).join('');
+      renderRoomChat();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const roomParam = params.get('room');
+        if (roomParam) { state.room.code = roomParam.trim().toUpperCase(); document.getElementById('room-code-input').value = state.room.code; }
+        const dbParam = params.get('db');
+        if (dbParam && /^https?:\/\//i.test(dbParam.trim())) localStorage.setItem(FIREBASE_URL_KEY, dbParam.trim().replace(/\/+$/, ''));
+        document.getElementById('firebase-db-url-input').value = getFirebaseDbUrl();
+      } catch (_) {}
+      populateSubjectFilters(); renderTestGrid(); updateMistakeBadge();
+      ['question-canvas', 'optical-canvas', 'past-question-canvas', 'past-optical-canvas'].forEach(initExamCanvas);
+      window.addEventListener('resize', resizeCanvases);
+      if (getFirebaseDbUrl()) connectRoom();
+    });
+  </script>
+</body>
+</html>
